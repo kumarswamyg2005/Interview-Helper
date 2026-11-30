@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { credentialErrors } from '../../shared/credentialErrors'
 import type { CopilotApi, SettingsState, SettingsUpdate } from '../../shared/ipc'
 import type { KeyAccount } from '../../shared/settings'
 import { Field, Icon } from './ui'
@@ -21,7 +22,11 @@ function KeyRow({ api, account, title, isSet, refresh, notify }: {
     try {
       refresh(clear ? await api.deleteKey(account) : await api.setKey(account, key))
       setKey('')
-    } catch { notify('Could not update the credential. Check your OS credential store.') }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : ''
+      notify(Object.values(credentialErrors).find(allowed => message === allowed || message.endsWith(`Error: ${allowed}`)) ??
+        'Could not update the credential. Check your OS credential store.')
+    }
     finally { setBusy(false) }
   }
 

@@ -1,4 +1,5 @@
 import { estimateUsage, normalizeUsage } from './cost'
+import { getMockAnswer } from './mockAnswer'
 import { parseSse } from './sse'
 import type { ChatMessage, Usage } from './types'
 
@@ -35,8 +36,6 @@ export interface LlmResult {
 
 type Fetch = typeof fetch
 
-const mockAnswer = 'I’d start by defining what reliability means for this system.\n\n- **Measure the baseline:** Track latency, error rate, and recovery time.\n- **Handle the common failures:** Add timeouts, bounded retries, and a fallback where it makes sense.\n- **Prove the change:** Test a dependency outage and compare the result to the baseline.'
-
 function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown>
@@ -64,12 +63,13 @@ export async function streamChat(config: LlmProviderConfig, request: LlmRequest,
   }
 
   if (config.id === 'mock') {
-    request.onProvider?.('mock', 'mock')
-    for (const token of mockAnswer.match(/\S+\s*/g) ?? []) {
+    const model = request.deep ? 'mock-deep' : 'mock'
+    request.onProvider?.('mock', model)
+    for (const token of getMockAnswer(request.messages).match(/\S+\s*/g) ?? []) {
       await new Promise<void>(resolve => setTimeout(resolve, 20))
       emit(token)
     }
-    return { provider: 'mock', model: 'mock', text, usage: estimateUsage(request.messages, text) }
+    return { provider: 'mock', model, text, usage: estimateUsage(request.messages, text) }
   }
 
   if (!config.apiKey?.trim()) throw new Error(`Missing API key for ${config.id}`)

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { buildContext } from '../src/core/contextBuilder'
 import { streamChat, streamWithFallback } from '../src/core/llm'
 import { parseSse } from '../src/core/sse'
 
@@ -90,7 +91,45 @@ describe('streamChat', () => {
       expect(onToken.mock.calls.flat().join('')).toBe(text)
       expect(onToken.mock.calls.length).toBeGreaterThan(1)
       expect(provider).toBe('mock')
+      expect(text).toMatch(/^- Define what reliability means/)
       expect(fetcher).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['behavioral', '**Situation:**', 'my job was'],
+    ['technical', '**Approach:**', 'I’d use a set'],
+    ['system-design', '**Requirements:**', 'I’d first ask'],
+    ['general', 'Define what reliability means', 'I’d start by defining'],
+  ] as const)('streams different %s bullet and spoken demo answers from the built context', async (mode, bulletText, spokenText) => {
+    vi.useFakeTimers()
+    try {
+      const onProvider = vi.fn()
+      const onToken = vi.fn()
+      const question = 'How would you do that?'
+      const resume = buildContext({ mode: 'technical', style: 'spoken' })[0].content
+      const bullets = streamChat({ id: 'mock' }, {
+        messages: buildContext({ mode, style: 'concise-bullets', question, resume }),
+      })
+      const spoken = streamChat({ id: 'mock' }, {
+        messages: buildContext({ mode, style: 'spoken', question, resume }), deep: true, onProvider, onToken,
+      })
+      await vi.runAllTimersAsync()
+      const bulletResult = await bullets
+      const spokenResult = await spoken
+      expect(bulletResult.text).toContain(`- ${bulletText}`)
+      expect(bulletResult.model).toBe('mock')
+      expect(spokenResult.text).toContain(spokenText)
+      expect(spokenResult.text).not.toMatch(/^- /m)
+      if (mode === 'technical') {
+        expect(bulletResult.text).toContain('**Complexity:**')
+        expect(spokenResult.text).toContain('```js')
+      }
+      expect(spokenResult.model).toBe('mock-deep')
+      expect(onProvider).toHaveBeenCalledExactlyOnceWith('mock', 'mock-deep')
+      expect(onToken.mock.calls.flat().join('')).toBe(spokenResult.text)
     } finally {
       vi.useRealTimers()
     }

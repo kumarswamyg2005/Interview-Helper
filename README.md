@@ -10,7 +10,7 @@ InterviewCopilot is a local-first Electron overlay for interview practice and pe
 
 ## Quick start
 
-Use Node.js 22.12+ on the 22.x LTS line (or Node.js 24+) and the platform prerequisites below.
+Use Node.js 22.12+ on the 22.x line, Node.js 24.x, or Node.js 26+, and install the platform prerequisites below. Node 22 or 24 LTS is recommended.
 
 ```sh
 git clone https://github.com/kumarswamyg2005/Interview-Helper.git
@@ -123,7 +123,7 @@ The package targets Windows NSIS, macOS DMG, and Linux AppImage. Build on each t
 ## Troubleshooting
 
 - **Native module ABI or build errors:** Install the OS build prerequisites, select the documented Node version, and run `npm run postinstall` to install Electron and rebuild better-sqlite3/keytar for its ABI. For a fresh dependency tree, use `npm ci`.
-- **Keytar or libsecret:** Install libsecret and start/unlock the desktop Secret Service session on Linux. The app refuses Linux's insecure `basic_text` backend. If a key was stored by a previously available backend, unlock it and remove the key there; remove any development environment value separately.
+- **No secure keychain on Linux:** Install and unlock GNOME Keyring with libsecret (on Debian/Ubuntu: `gnome-keyring` and `libsecret-1-0`), or enable and unlock KWallet on KDE, then restart the app. Electron can report encryption available even when its selected backend is `basic_text`, which uses a known password. InterviewCopilot refuses that backend and will not save plaintext keys. For local development only, copy `.env.example` to `.env`, add your keys, and restart `npm run dev`. Keep `.env` private and out of Git; packaged builds do not read it. If a key was saved in a previously available keychain, unlock that keychain to remove it.
 - **No system audio:** Exit demo mode by configuring providers, then confirm the output is routed as described above. On macOS/Linux, select the loopback/monitor explicitly; an empty selection is mic-only. If labels are hidden, start and stop a mic session before selecting a labeled input.
 - **Hotkey conflict:** Another app or the window manager may already own a binding. Check the terminal for a registration warning, free the shortcut, then restart InterviewCopilot, or use the corresponding UI action.
 - **Slow first token:** Check the TTFT in Live. Disable Deep mode, reduce recent transcript turns, and compare the default provider with your configured alternate. Network, cold starts and provider congestion can exceed the 1.5-second target; demo timing is not live performance.

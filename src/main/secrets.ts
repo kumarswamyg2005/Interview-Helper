@@ -2,6 +2,7 @@ import { safeStorage } from 'electron'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse as parseEnv } from 'dotenv'
+import { credentialErrors } from '../shared/credentialErrors'
 import { keyAccounts, type KeyAccount, type KeyStatus } from '../shared/settings'
 
 const service = 'InterviewCopilot'
@@ -39,18 +40,17 @@ export function createSecretsStore(userData: string, dev: boolean) {
     }
   }
 
-  function canEncrypt(): boolean {
+  function encryptionError(): string | undefined {
     try {
-      return safeStorage.isEncryptionAvailable() &&
-        (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text')
-    } catch {
-      return false
-    }
+      if (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text') return credentialErrors.basicText
+      if (safeStorage.isEncryptionAvailable()) return
+    } catch {}
+    return process.platform === 'linux' ? credentialErrors.unavailable : credentialErrors.saveFailed
   }
 
   function readEncrypted(): Partial<Record<KeyAccount, string>> {
     if (!existsSync(path)) return {}
-    if (!canEncrypt()) throw new Error('Encrypted credential storage is unavailable.')
+    if (encryptionError()) throw new Error('Encrypted credential storage is unavailable.')
     const decoded: unknown = JSON.parse(safeStorage.decryptString(readFileSync(path)))
     if (!decoded || typeof decoded !== 'object') throw new Error('Invalid credential file.')
     const result: Partial<Record<KeyAccount, string>> = {}
@@ -62,7 +62,6 @@ export function createSecretsStore(userData: string, dev: boolean) {
   }
 
   function writeEncrypted(keys: Partial<Record<KeyAccount, string>>): void {
-    if (!canEncrypt()) throw new Error('Encrypted credential storage is unavailable.')
     const temp = path + '.tmp'
     writeFileSync(temp, safeStorage.encryptString(JSON.stringify(keys)), { mode: 0o600 })
     renameSync(temp, path)
@@ -105,13 +104,15 @@ export function createSecretsStore(userData: string, dev: boolean) {
         switchStorage()
       }
     }
+    const unavailable = encryptionError()
+    if (unavailable) throw new Error(unavailable)
     try {
       const keys = readEncrypted()
       if (value) keys[account] = value
       else delete keys[account]
       writeEncrypted(keys)
     } catch {
-      throw new Error('Credentials could not be saved securely. Check your OS credential store.')
+      throw new Error(credentialErrors.saveFailed)
     }
   }
 

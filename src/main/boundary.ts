@@ -1,6 +1,7 @@
 import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import type { z } from 'zod'
 import { IPC, ipcSchemas } from '../shared/ipc'
+import { credentialErrors } from '../shared/credentialErrors'
 
 type Channel = keyof typeof ipcSchemas
 type StreamChannel = typeof IPC.audioChunk | typeof IPC.audioError
@@ -9,7 +10,7 @@ const publicErrors = new Set([
   'Acknowledge the ethical-use notice before starting.',
   'Session not found.',
   'Stop the active session before deleting it.',
-  'Credentials could not be saved securely. Check your OS credential store.',
+  ...Object.values(credentialErrors),
   'Practice feedback is too long',
   'Practice feedback was not valid JSON',
   'Practice feedback did not match the expected format',
