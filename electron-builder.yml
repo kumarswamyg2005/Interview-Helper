@@ -1,0 +1,27 @@
+appId: com.interviewcopilot.app
+productName: InterviewCopilot
+directories:
+  output: release
+files:
+  - out/**/*
+  - package.json
+  - LICENSE
+asarUnpack:
+  - node_modules/better-sqlite3/**
+  - node_modules/keytar/**
+  - node_modules/tesseract.js/**
+  - node_modules/tesseract.js-core/**
+  - node_modules/@tesseract.js-data/eng/**
+win:
+  target: nsis
+mac:
+  target: dmg
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSMicrophoneUsageDescription: InterviewCopilot uses the microphone when you start a session.
+    NSScreenCaptureUsageDescription: InterviewCopilot captures a screenshot when you request screenshot analysis.
+linux:
+  target: AppImage
+  category: Utility
